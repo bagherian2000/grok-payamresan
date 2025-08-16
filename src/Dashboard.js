@@ -662,7 +662,7 @@ function Dashboard() {
 
                     {/* Project Controls Section */}
                     <Grid item xs={12}>
-                      <Paper elevation={2} sx={{ p: 2, bgcolor: "#f5f5f5" }}>
+                      <Paper elevation={2} sx={{ p: 2, bgcolor: '#f5f5f5' }}>
                         <Typography variant="h6" gutterBottom color="primary">
                           Project Controls
                         </Typography>
@@ -675,19 +675,60 @@ function Dashboard() {
                               value={formData.projectId}
                               onChange={handleInputChange}
                               variant="outlined"
+                              error={!formData.projectId && error.includes('Project ID')}
+                              helperText={!formData.projectId && error.includes('Project ID') ? 'Project ID is required' : ''}
                             />
                           </Grid>
                           <Grid item xs={12}>
-                            <Stack
-                              direction="row"
-                              spacing={2}
-                              sx={{ flexWrap: "wrap", gap: 1 }}
-                            >
+                            <Stack direction="row" spacing={2} sx={{ flexWrap: 'wrap', gap: 1 }}>
                               <Button
                                 variant="contained"
                                 color="success"
                                 startIcon={<PlayIcon />}
-                                onClick={() => console.log("Resume project")}
+                                disabled={loading}
+                                onClick={async () => {
+                                  if (!formData.projectId) {
+                                    setError('Project ID cannot be empty for resuming a project');
+                                    return;
+                                  }
+                                  setError('');
+                                  setLoading(true);
+                                  try {
+                                    const soapRequest = `
+                                      <soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+                                        <soap:Body>
+                                          <ResumeProject xmlns="http://tempuri.org/">
+                                            <projectId>${formData.projectId}</projectId>
+                                          </ResumeProject>
+                                        </soap:Body>
+                                      </soap:Envelope>`;
+                                    const response = await fetch('http://10.85.66.20/wsRayaneh.asmx', {
+                                      method: 'POST',
+                                      headers: {
+                                        'Content-Type': 'text/xml; charset=utf-8',
+                                        'SOAPAction': 'http://tempuri.org/ResumeProject',
+                                      },
+                                      body: soapRequest,
+                                    });
+                                    const text = await response.text();
+                                    console.log('Resume response:', text);
+                                    const parser = new DOMParser();
+                                    const xmlDoc = parser.parseFromString(text, 'text/xml');
+                                    const fault = xmlDoc.getElementsByTagName('soap:Fault')[0];
+                                    if (fault) {
+                                      const faultString = xmlDoc.getElementsByTagName('faultstring')[0]?.textContent || 'Unknown error from web service';
+                                      throw new Error(faultString);
+                                    }
+                                    if (!response.ok) throw new Error('Failed to resume project');
+                                    setSuccess(`Project ${formData.projectId} resumed successfully!`);
+                                    fetchActiveProjects(); // Refresh active projects
+                                  } catch (err) {
+                                    setError(`Failed to resume project: ${err.message}`);
+                                    console.error('Resume error:', err.message);
+                                  } finally {
+                                    setLoading(false);
+                                  }
+                                }}
                               >
                                 Resume
                               </Button>
@@ -695,7 +736,50 @@ function Dashboard() {
                                 variant="contained"
                                 color="warning"
                                 startIcon={<PauseIcon />}
-                                onClick={() => console.log("Pause project")}
+                                disabled={loading}
+                                onClick={async () => {
+                                  if (!formData.projectId) {
+                                    setError('Project ID cannot be empty for pausing a project');
+                                    return;
+                                  }
+                                  setError('');
+                                  setLoading(true);
+                                  try {
+                                    const soapRequest = `
+                                      <soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+                                        <soap:Body>
+                                          <PauseProject xmlns="http://tempuri.org/">
+                                            <projectId>${formData.projectId}</projectId>
+                                          </PauseProject>
+                                        </soap:Body>
+                                      </soap:Envelope>`;
+                                    const response = await fetch('http://10.85.66.20/wsRayaneh.asmx', {
+                                      method: 'POST',
+                                      headers: {
+                                        'Content-Type': 'text/xml; charset=utf-8',
+                                        'SOAPAction': 'http://tempuri.org/PauseProject',
+                                      },
+                                      body: soapRequest,
+                                    });
+                                    const text = await response.text();
+                                    console.log('Pause response:', text);
+                                    const parser = new DOMParser();
+                                    const xmlDoc = parser.parseFromString(text, 'text/xml');
+                                    const fault = xmlDoc.getElementsByTagName('soap:Fault')[0];
+                                    if (fault) {
+                                      const faultString = xmlDoc.getElementsByTagName('faultstring')[0]?.textContent || 'Unknown error from web service';
+                                      throw new Error(faultString);
+                                    }
+                                    if (!response.ok) throw new Error('Failed to pause project');
+                                    setSuccess(`Project ${formData.projectId} paused successfully!`);
+                                    fetchActiveProjects(); // Refresh active projects
+                                  } catch (err) {
+                                    setError(`Failed to pause project: ${err.message}`);
+                                    console.error('Pause error:', err.message);
+                                  } finally {
+                                    setLoading(false);
+                                  }
+                                }}
                               >
                                 Pause
                               </Button>
@@ -703,7 +787,51 @@ function Dashboard() {
                                 variant="contained"
                                 color="error"
                                 startIcon={<StopIcon />}
-                                onClick={() => console.log("Stop project")}
+                                disabled={loading}
+                                onClick={async () => {
+                                  if (!formData.projectId) {
+                                    setError('Project ID cannot be empty for stopping a project');
+                                    return;
+                                  }
+                                  setError('');
+                                  setLoading(true);
+                                  try {
+                                    const soapRequest = `
+                                      <soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+                                        <soap:Body>
+                                          <StopProject xmlns="http://tempuri.org/">
+                                            <projectId>${formData.projectId}</projectId>
+                                          </StopProject>
+                                        </soap:Body>
+                                      </soap:Envelope>`;
+                                    const response = await fetch('http://10.85.66.20/wsRayaneh.asmx', {
+                                      method: 'POST',
+                                      headers: {
+                                        'Content-Type': 'text/xml; charset=utf-8',
+                                        'SOAPAction': 'http://tempuri.org/StopProject',
+                                      },
+                                      body: soapRequest,
+                                    });
+                                    const text = await response.text();
+                                    console.log('Stop response:', text);
+                                    const parser = new DOMParser();
+                                    const xmlDoc = parser.parseFromString(text, 'text/xml');
+                                    const fault = xmlDoc.getElementsByTagName('soap:Fault')[0];
+                                    if (fault) {
+                                      const faultString = xmlDoc.getElementsByTagName('faultstring')[0]?.textContent || 'Unknown error from web service';
+                                      throw new Error(faultString);
+                                    }
+                                    if (!response.ok) throw new Error('Failed to stop project');
+                                    setSuccess(`Project ${formData.projectId} stopped successfully!`);
+                                    fetchActiveProjects(); // Refresh active projects
+                                    fetchCompletedProjects(); // Refresh completed projects
+                                  } catch (err) {
+                                    setError(`Failed to stop project: ${err.message}`);
+                                    console.error('Stop error:', err.message);
+                                  } finally {
+                                    setLoading(false);
+                                  }
+                                }}
                               >
                                 Stop
                               </Button>
@@ -711,6 +839,7 @@ function Dashboard() {
                                 variant="outlined"
                                 startIcon={<RefreshIcon />}
                                 onClick={fetchActiveProjects}
+                                disabled={loading}
                               >
                                 Refresh
                               </Button>
@@ -951,40 +1080,36 @@ function Dashboard() {
                           <TableCell>Project ID</TableCell>
                         </TableRow>
                       </TableHead>
-                    <TableBody>
-  {completedProjects.length > 0 ? (
-    completedProjects.map((row) => {
-     
-      return (
-        <TableRow key={row.projectsId} hover>
-          <TableCell>
-            <Chip label={row.status} color="success" icon={<CheckCircleIcon />} />
-          </TableCell>
-          <TableCell>
-            <Typography variant="body2" sx={{ fontWeight: 'medium' }}>
-              {row.name}
-            </Typography>
-          </TableCell>
-          <TableCell>{row.startSendDate || 'N/A'}</TableCell>
-          <TableCell>{row.startSendTime || 'N/A'}</TableCell>
-          <TableCell>{row.endSendDate || 'N/A'}</TableCell>
-          <TableCell>{row.endSendTime || 'N/A'}</TableCell>
-          <TableCell>{row.totalSuccess}
-          </TableCell>
-          <TableCell>
-            <Chip label={row.projectsId} color="info" size="small" />
-          </TableCell>
-        </TableRow>
-      );
-    })
-  ) : (
-    <TableRow>
-      <TableCell colSpan={8} align="center" sx={{ py: 4 }}>
-        {loading ? 'Loading projects...' : 'No completed projects found'}
-      </TableCell>
-    </TableRow>
-  )}
-</TableBody>
+                      <TableBody>
+                        {completedProjects.length > 0 ? (
+                          completedProjects.map((row) => (
+                            <TableRow key={row.projectsId} hover>
+                              <TableCell>
+                                <Chip label={row.status} color="success" icon={<CheckCircleIcon />} />
+                              </TableCell>
+                              <TableCell>
+                                <Typography variant="body2" sx={{ fontWeight: 'medium' }}>
+                                  {row.name}
+                                </Typography>
+                              </TableCell>
+                              <TableCell>{row.startSendDate || 'N/A'}</TableCell>
+                              <TableCell>{row.startSendTime || 'N/A'}</TableCell>
+                              <TableCell>{row.endSendDate || 'N/A'}</TableCell>
+                              <TableCell>{row.endSendTime || 'N/A'}</TableCell>
+                              <TableCell>{row.totalSuccess}</TableCell>
+                              <TableCell>
+                                <Chip label={row.projectsId} color="info" size="small" />
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        ) : (
+                          <TableRow>
+                            <TableCell colSpan={8} align="center" sx={{ py: 4 }}>
+                              {loading ? 'Loading projects...' : 'No completed projects found'}
+                            </TableCell>
+                          </TableRow>
+                        )}
+                      </TableBody>
                     </Table>
                   </TableContainer>
                 </Paper>

@@ -694,33 +694,21 @@ function Dashboard() {
                                   setError('');
                                   setLoading(true);
                                   try {
-                                    const soapRequest = `
-                                      <soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
-                                        <soap:Body>
-                                          <ResumeProject xmlns="http://tempuri.org/">
-                                            <projectId>${formData.projectId}</projectId>
-                                          </ResumeProject>
-                                        </soap:Body>
-                                      </soap:Envelope>`;
-                                    const response = await fetch('http://10.85.66.20/wsRayaneh.asmx', {
+                                     const response = await fetch('http://localhost:5001/api/soap/resume-project', {
                                       method: 'POST',
                                       headers: {
-                                        'Content-Type': 'text/xml; charset=utf-8',
-                                        'SOAPAction': 'http://tempuri.org/ResumeProject',
-                                      },
-                                      body: soapRequest,
-                                    });
-                                    const text = await response.text();
-                                    console.log('Resume response:', text);
-                                    const parser = new DOMParser();
-                                    const xmlDoc = parser.parseFromString(text, 'text/xml');
-                                    const fault = xmlDoc.getElementsByTagName('soap:Fault')[0];
-                                    if (fault) {
-                                      const faultString = xmlDoc.getElementsByTagName('faultstring')[0]?.textContent || 'Unknown error from web service';
-                                      throw new Error(faultString);
-                                    }
-                                    if (!response.ok) throw new Error('Failed to resume project');
-                                    setSuccess(`Project ${formData.projectId} resumed successfully!`);
+                                         'Content-Type': 'application/json',
+                                       },
+                                       body: JSON.stringify({ projectId: formData.projectId }),
+                                     });
+                                     
+                                     const result = await response.json();
+                                     
+                                     if (!response.ok) {
+                                       throw new Error(result.error || 'Failed to resume project');
+                                     }
+                                     
+                                     setSuccess(result.message || `Project ${formData.projectId} resumed successfully!`);
                                     fetchActiveProjects(); // Refresh active projects
                                   } catch (err) {
                                     setError(`Failed to resume project: ${err.message}`);
@@ -745,33 +733,21 @@ function Dashboard() {
                                   setError('');
                                   setLoading(true);
                                   try {
-                                    const soapRequest = `
-                                      <soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
-                                        <soap:Body>
-                                          <PauseProject xmlns="http://tempuri.org/">
-                                            <projectId>${formData.projectId}</projectId>
-                                          </PauseProject>
-                                        </soap:Body>
-                                      </soap:Envelope>`;
-                                    const response = await fetch('http://10.85.66.20/wsRayaneh.asmx', {
+                                    const response = await fetch('http://localhost:5001/api/soap/pause-project', {
                                       method: 'POST',
                                       headers: {
-                                        'Content-Type': 'text/xml; charset=utf-8',
-                                        'SOAPAction': 'http://tempuri.org/PauseProject',
+                                        'Content-Type': 'application/json',
                                       },
-                                      body: soapRequest,
+                                      body: JSON.stringify({ projectId: formData.projectId }),
                                     });
-                                    const text = await response.text();
-                                    console.log('Pause response:', text);
-                                    const parser = new DOMParser();
-                                    const xmlDoc = parser.parseFromString(text, 'text/xml');
-                                    const fault = xmlDoc.getElementsByTagName('soap:Fault')[0];
-                                    if (fault) {
-                                      const faultString = xmlDoc.getElementsByTagName('faultstring')[0]?.textContent || 'Unknown error from web service';
-                                      throw new Error(faultString);
+                                    
+                                    const result = await response.json();
+                                    
+                                    if (!response.ok) {
+                                      throw new Error(result.error || 'Failed to pause project');
                                     }
-                                    if (!response.ok) throw new Error('Failed to pause project');
-                                    setSuccess(`Project ${formData.projectId} paused successfully!`);
+                                    
+                                    setSuccess(result.message || `Project ${formData.projectId} paused successfully!`);
                                     fetchActiveProjects(); // Refresh active projects
                                   } catch (err) {
                                     setError(`Failed to pause project: ${err.message}`);
@@ -796,33 +772,21 @@ function Dashboard() {
                                   setError('');
                                   setLoading(true);
                                   try {
-                                    const soapRequest = `
-                                      <soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
-                                        <soap:Body>
-                                          <StopProject xmlns="http://tempuri.org/">
-                                            <projectId>${formData.projectId}</projectId>
-                                          </StopProject>
-                                        </soap:Body>
-                                      </soap:Envelope>`;
-                                    const response = await fetch('http://10.85.66.20/wsRayaneh.asmx', {
+                                    const response = await fetch('http://localhost:5001/api/soap/stop-project', {
                                       method: 'POST',
                                       headers: {
-                                        'Content-Type': 'text/xml; charset=utf-8',
-                                        'SOAPAction': 'http://tempuri.org/StopProject',
+                                        'Content-Type': 'application/json',
                                       },
-                                      body: soapRequest,
+                                      body: JSON.stringify({ projectId: formData.projectId }),
                                     });
-                                    const text = await response.text();
-                                    console.log('Stop response:', text);
-                                    const parser = new DOMParser();
-                                    const xmlDoc = parser.parseFromString(text, 'text/xml');
-                                    const fault = xmlDoc.getElementsByTagName('soap:Fault')[0];
-                                    if (fault) {
-                                      const faultString = xmlDoc.getElementsByTagName('faultstring')[0]?.textContent || 'Unknown error from web service';
-                                      throw new Error(faultString);
+                                    
+                                    const result = await response.json();
+                                    
+                                    if (!response.ok) {
+                                      throw new Error(result.error || 'Failed to stop project');
                                     }
-                                    if (!response.ok) throw new Error('Failed to stop project');
-                                    setSuccess(`Project ${formData.projectId} stopped successfully!`);
+                                    
+                                    setSuccess(result.message || `Project ${formData.projectId} stopped successfully!`);
                                     fetchActiveProjects(); // Refresh active projects
                                     fetchCompletedProjects(); // Refresh completed projects
                                   } catch (err) {

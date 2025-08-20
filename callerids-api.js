@@ -26,16 +26,15 @@ router.get('/callerids', async (req, res) => {
     }
     
     res.json(result.recordset.map(row => ({
+      id: row.callerId, // Use callerId as id since there's no separate id column
       callerId: row.callerId
     })));
   } catch (err) {
-    console.error('SQL Error:', err.message); // Log full error
-  res.status(500).json({ error: err.message }); // Send error to frontend
-    console.error('Database error:', err);
-    res.status(500).json({ error: 'Failed to fetch caller IDs from database' });
+    console.error('SQL Error:', err.message);
+    res.status(500).json({ error: err.message });
   } finally {
     if (pool) {
-      await pool.close(); // Close the specific pool
+      await pool.close();
     }
   }
 });
@@ -44,27 +43,33 @@ router.get('/runningprojects', async (req, res) => {
   let pool;
   try {
     pool = await sql.connect(config);
-    let result = await pool.request().query('SELECT * FROM vwStatForMainForm');
-
-      //'SELECT  projectsId      ,telFileName      ,priority      ,strCurSendingNo      ,curTotalTels وcurTotalSended',
-      //',curAnswerTels      ,curSuccess      ,totalSuccess      ,status',
-      //'FROM vwStatForMainForm');
+    let result = await pool.request().query(`
+      SELECT 
+        projectsId,
+        telFileName,
+        priority,
+        strCurSendingNo,
+        curTotalTels,
+        curTotalSended,
+        curAnswerTels,
+        curSuccess,
+        totalSuccess,
+        status,
+        userName
+      FROM vwStatForMainForm
+    `);
     
     if (!result.recordset || result.recordset.length === 0) {
-      return res.status(404).json({ error: 'No running project found' });
+      return res.status(404).json({ error: 'No running projects found' });
     }
     
-    res.json(result.recordset.map(row => ({
-      runningProjects: row.runningProjects
-    })));
+    res.json(result.recordset);
   } catch (err) {
-    console.error('SQL Error:', err.message); // Log full error
-  res.status(500).json({ error: err.message }); // Send error to frontend
-    console.error('Database error:', err);
-    res.status(500).json({ error: 'Failed to fetch running projects  from database' });
+    console.error('SQL Error:', err.message);
+    res.status(500).json({ error: err.message });
   } finally {
     if (pool) {
-      await pool.close(); // Close the specific pool
+      await pool.close();
     }
   }
 });

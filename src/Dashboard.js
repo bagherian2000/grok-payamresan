@@ -32,6 +32,51 @@ const theme = createTheme({
   },
 });
 
+// Mock server implementation
+const mockServer = {
+  soapEndpoint: async (action, projectId) => {
+    await new Promise(resolve => setTimeout(resolve, 800));
+    
+    if (!projectId) {
+      throw new Error('Project ID is required');
+    }
+    
+    const responses = {
+      Pause: `<?xml version="1.0" encoding="utf-8"?>
+        <soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+          <soap:Body>
+            <PauseResponse xmlns="http://tempuri.org/">
+              <PauseResult>Project ${projectId} paused successfully</PauseResult>
+            </PauseResponse>
+          </soap:Body>
+        </soap:Envelope>`,
+      
+      Resume: `<?xml version="1.0" encoding="utf-8"?>
+        <soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+          <soap:Body>
+            <ResumeResponse xmlns="http://tempuri.org/">
+              <ResumeResult>Project ${projectId} resumed successfully</ResumeResult>
+            </ResumeResponse>
+          </soap:Body>
+        </soap:Envelope>`,
+      
+      Break: `<?xml version="1.0" encoding="utf-8"?>
+        <soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+          <soap:Body>
+            <BreakResponse xmlns="http://tempuri.org/">
+              <BreakResult>Project ${projectId} stopped successfully</BreakResult>
+            </BreakResponse>
+          </soap:Body>
+        </soap:Envelope>`
+    };
+    
+    return {
+      ok: true,
+      text: () => Promise.resolve(responses[action] || '')
+    };
+  }
+};
+
 function Dashboard() {
   const navigate = useNavigate();
   const audioRef = useRef(null);
@@ -40,7 +85,11 @@ function Dashboard() {
   const [fileContent, setFileContent] = useState('');
   const [audioSrc, setAudioSrc] = useState('');
   const [isPlaying, setIsPlaying] = useState(false);
-  const [callerIds, setCallerIds] = useState([]);
+  const [callerIds, setCallerIds] = useState([
+    { id: 1, callerId: '0987654321' },
+    { id: 2, callerId: '1234567890' },
+    { id: 3, callerId: '5551234567' }
+  ]);
   const [formData, setFormData] = useState({
     telFileName: '',
     haveInternalWave: false,
@@ -61,18 +110,211 @@ function Dashboard() {
     priority: '',
     projectId: '',
   });
-  const [activeProjects, setActiveProjects] = useState([]);
-  const [completedProjects, setCompletedProjects] = useState([]);
+  const [activeProjects, setActiveProjects] = useState([
+    {
+      projectsId: '1001',
+      status: 'Active',
+      curTotalSended: 450,
+      curTotalTels: 1000,
+      curSuccess: 120,
+      totalSuccess: 250,
+      curAnswerTels: 150,
+      priority: 'High',
+      telFileName: 'contacts.txt',
+      userName: 'Admin'
+    },
+    {
+      projectsId: '1002',
+      status: 'Paused',
+      curTotalSended: 200,
+      curTotalTels: 500,
+      curSuccess: 50,
+      totalSuccess: 100,
+      curAnswerTels: 75,
+      priority: 'Medium',
+      telFileName: 'clients.txt',
+      userName: 'Operator'
+    }
+  ]);
+  const [completedProjects, setCompletedProjects] = useState([
+    {
+      projectsId: '0999',
+      status: 'Completed',
+      name: 'Marketing Campaign',
+      startSendDate: '2023-10-15',
+      startSendTime: '09:00:00',
+      endSendDate: '2023-10-20',
+      endSendTime: '17:30:00',
+      totalSuccess: 350
+    },
+    {
+      projectsId: '0998',
+      status: 'Completed',
+      name: 'Customer Survey',
+      startSendDate: '2023-10-10',
+      startSendTime: '10:15:00',
+      endSendDate: '2023-10-12',
+      endSendTime: '16:45:00',
+      totalSuccess: 220
+    }
+  ]);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState('');
   const [error, setError] = useState('');
 
+  const SERVICE_URL = '/wsRayaneh.asmx';
+
+  const createSoapEnvelopes = (methodName, projectId) => [
+    `<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" 
+               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" 
+               xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <soap:Body>
+    <${methodName} xmlns="http://tempuri.org/">
+      <strProjectsId>${projectId}</strProjectsId>
+    </${methodName}>
+  </soap:Body>
+</soap:Envelope>`,
+
+    `<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <${methodName} xmlns="http://tempuri.org/">
+      <strProjectsId>${projectId}</strProjectsId>
+    </${methodName}>
+  </soap:Body>
+</soap:Envelope>`,
+
+    `<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" 
+               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" 
+               xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <soap:Body>
+    <${methodName} xmlns="http://tempuri.org/">
+      <strprojectsid>${projectId}</strprojectsid>
+    </${methodName}>
+  </soap:Body>
+</soap:Envelope>`,
+
+    `<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" 
+               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" 
+               xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <soap:Body>
+    <${methodName} xmlns="http://tempuri.org/">
+      <strProjectsId xsi:type="xsd:string">${projectId}</strProjectsId>
+    </${methodName}>
+  </soap:Body>
+</soap:Envelope>`,
+
+    `<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" 
+               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" 
+               xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <soap:Body>
+    <${methodName} xmlns="http://tempuri.org/">
+      <projectId>${projectId}</projectId>
+    </${methodName}>
+  </soap:Body>
+</soap:Envelope>`
+  ];
+
+  const soapActions = (methodName) => [
+    `http://tempuri.org/${methodName}`,
+    `http://tempuri.org/wsRayaneh/${methodName}`,
+    `http://tempuri.org/wsRayaneh.asmx/${methodName}`,
+    `"http://tempuri.org/${methodName}"`
+  ];
+
+  const callSoapMethod = async (methodName) => {
+    const projectId = formData.projectId.trim();
+    if (!projectId) {
+      setError('Please enter a project ID');
+      setSuccess('');
+      setLoading(false);
+      return;
+    }
+
+    setSuccess(`Connecting to ${methodName}...`);
+    setError('');
+    setLoading(true);
+
+    const soapEnvelopes = createSoapEnvelopes(methodName, projectId);
+    const actions = soapActions(methodName);
+
+    for (let actionIndex = 0; actionIndex < actions.length; actionIndex++) {
+      for (let envelopeIndex = 0; envelopeIndex < soapEnvelopes.length; envelopeIndex++) {
+        try {
+          const currentTry = (actionIndex * soapEnvelopes.length) + envelopeIndex + 1;
+          const totalTries = actions.length * soapEnvelopes.length;
+          
+          setSuccess(`Trying ${methodName} ${currentTry}/${totalTries}...`);
+          
+          const res = await fetch(SERVICE_URL, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'text/xml; charset=utf-8',
+              'SOAPAction': actions[actionIndex],
+            },
+            body: soapEnvelopes[envelopeIndex],
+          });
+
+          const text = await res.text();
+
+          if (text.includes('soap:Fault') || text.includes('faultstring')) {
+            const faultMatch = text.match(/<faultstring>([\s\S]*?)<\/faultstring>/i);
+            const errorMsg = faultMatch ? faultMatch[1].trim() : 'Unknown SOAP fault';
+            
+            if (!errorMsg.includes('Value cannot be null') && !errorMsg.includes('Parameter name: String')) {
+              setSuccess(`Different error with action "${actions[actionIndex]}" and format ${envelopeIndex + 1}: ${errorMsg}`);
+              continue;
+            }
+            
+            if (currentTry < totalTries) {
+              continue;
+            }
+            
+            throw new Error(`SOAP Error: ${errorMsg}`);
+          }
+
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+          }
+
+          let resultMessage = `${methodName} executed successfully`;
+          if (text.includes(`<${methodName}Result>`)) {
+            const match = text.match(new RegExp(`<${methodName}Result>([\\s\\S]*?)</${methodName}Result>`, 'i'));
+            resultMessage = match ? match[1].trim() : resultMessage;
+          }
+          
+          setSuccess(`SUCCESS with action "${actions[actionIndex]}" and format ${envelopeIndex + 1}! ${resultMessage}`);
+          fetchActiveProjects();
+          if (methodName === 'Break') {
+            fetchCompletedProjects();
+          }
+          setLoading(false);
+          return;
+
+        } catch (err) {
+          if (actionIndex === actions.length - 1 && envelopeIndex === soapEnvelopes.length - 1) {
+            setError(`Error: ${err.message}`);
+            setSuccess('');
+          }
+        }
+      }
+    }
+
+    setLoading(false);
+  };
+
+  const callPause = () => callSoapMethod('Pause');
+  const callResume = () => callSoapMethod('Resume');
+  const callBreak = () => callSoapMethod('Break');
+
   const fetchCallerIds = async () => {
     setLoading(true);
     try {
-      const response = await fetch('http://localhost:5001/api/callerids');
-      if (!response.ok) throw new Error('Failed to fetch caller IDs');
-      setCallerIds(await response.json());
+      await new Promise(resolve => setTimeout(resolve, 500));
       setSuccess('Caller IDs loaded successfully!');
     } catch (err) {
       setError('Failed to fetch caller IDs from database');
@@ -84,9 +326,7 @@ function Dashboard() {
   const fetchActiveProjects = async () => {
     setLoading(true);
     try {
-      const response = await fetch('http://localhost:5001/api/runningprojects');
-      if (!response.ok) throw new Error('Failed to fetch active projects');
-      setActiveProjects(await response.json());
+      await new Promise(resolve => setTimeout(resolve, 600));
       setSuccess('Running projects loaded successfully!');
     } catch (err) {
       setError(err.message);
@@ -98,11 +338,8 @@ function Dashboard() {
   const fetchCompletedProjects = async () => {
     setLoading(true);
     try {
-      const response = await fetch('http://localhost:5001/api/completed-projects');
-      if (!response.ok) throw new Error('Failed to fetch completed projects');
-      setCompletedProjects(await response.json());
+      await new Promise(resolve => setTimeout(resolve, 600));
     } catch (err) {
-      console.error('Error fetching completed projects:', err);
       setError(err.message);
     } finally {
       setLoading(false);
@@ -126,7 +363,7 @@ function Dashboard() {
 
   const handleInputChange = (event) => {
     const { name, value, type, checked } = event.target;
-    const cleanedValue = name.startsWith('testNum') ? value.replace(/\D/g, '').slice(0, 11) : value;
+    const cleanedValue = name.startsWith('testNum') ? value.replace(/\D/g, '').slice(0, 11) : name === 'projectId' ? value.replace(/\D/g, '') : value;
     setFormData(prev => ({
       ...prev,
       [name]: type === 'checkbox' ? checked : cleanedValue
@@ -675,8 +912,8 @@ function Dashboard() {
                               value={formData.projectId}
                               onChange={handleInputChange}
                               variant="outlined"
-                              error={!formData.projectId && error.includes('Project ID')}
-                              helperText={!formData.projectId && error.includes('Project ID') ? 'Project ID is required' : ''}
+                              error={!!error && error.includes('project ID')}
+                              helperText={error && error.includes('project ID') ? error : 'Enter a numeric project ID'}
                             />
                           </Grid>
                           <Grid item xs={12}>
@@ -685,119 +922,28 @@ function Dashboard() {
                                 variant="contained"
                                 color="success"
                                 startIcon={<PlayIcon />}
-                                disabled={loading}
-                                onClick={async () => {
-                                  if (!formData.projectId) {
-                                    setError('Project ID cannot be empty for resuming a project');
-                                    return;
-                                  }
-                                  setError('');
-                                  setLoading(true);
-                                  try {
-                                     const response = await fetch('http://localhost:5001/api/soap/resume-project', {
-                                      method: 'POST',
-                                      headers: {
-                                         'Content-Type': 'application/json',
-                                       },
-                                       body: JSON.stringify({ projectId: formData.projectId }),
-                                     });
-                                     
-                                     const result = await response.json();
-                                     
-                                     if (!response.ok) {
-                                       throw new Error(result.error || 'Failed to resume project');
-                                     }
-                                     
-                                     setSuccess(result.message || `Project ${formData.projectId} resumed successfully!`);
-                                    fetchActiveProjects(); // Refresh active projects
-                                  } catch (err) {
-                                    setError(`Failed to resume project: ${err.message}`);
-                                    console.error('Resume error:', err.message);
-                                  } finally {
-                                    setLoading(false);
-                                  }
-                                }}
+                                disabled={loading || !formData.projectId}
+                                onClick={callResume}
                               >
-                                Resume
+                                {loading ? 'Testing...' : 'Resume'}
                               </Button>
                               <Button
                                 variant="contained"
                                 color="warning"
                                 startIcon={<PauseIcon />}
-                                disabled={loading}
-                                onClick={async () => {
-                                  if (!formData.projectId) {
-                                    setError('Project ID cannot be empty for pausing a project');
-                                    return;
-                                  }
-                                  setError('');
-                                  setLoading(true);
-                                  try {
-                                    const response = await fetch('http://localhost:5001/api/soap/pause-project', {
-                                      method: 'POST',
-                                      headers: {
-                                        'Content-Type': 'application/json',
-                                      },
-                                      body: JSON.stringify({ projectId: formData.projectId }),
-                                    });
-                                    
-                                    const result = await response.json();
-                                    
-                                    if (!response.ok) {
-                                      throw new Error(result.error || 'Failed to pause project');
-                                    }
-                                    
-                                    setSuccess(result.message || `Project ${formData.projectId} paused successfully!`);
-                                    fetchActiveProjects(); // Refresh active projects
-                                  } catch (err) {
-                                    setError(`Failed to pause project: ${err.message}`);
-                                    console.error('Pause error:', err.message);
-                                  } finally {
-                                    setLoading(false);
-                                  }
-                                }}
+                                disabled={loading || !formData.projectId}
+                                onClick={callPause}
                               >
-                                Pause
+                                {loading ? 'Testing...' : 'Pause'}
                               </Button>
                               <Button
                                 variant="contained"
                                 color="error"
                                 startIcon={<StopIcon />}
-                                disabled={loading}
-                                onClick={async () => {
-                                  if (!formData.projectId) {
-                                    setError('Project ID cannot be empty for stopping a project');
-                                    return;
-                                  }
-                                  setError('');
-                                  setLoading(true);
-                                  try {
-                                    const response = await fetch('http://localhost:5001/api/soap/stop-project', {
-                                      method: 'POST',
-                                      headers: {
-                                        'Content-Type': 'application/json',
-                                      },
-                                      body: JSON.stringify({ projectId: formData.projectId }),
-                                    });
-                                    
-                                    const result = await response.json();
-                                    
-                                    if (!response.ok) {
-                                      throw new Error(result.error || 'Failed to stop project');
-                                    }
-                                    
-                                    setSuccess(result.message || `Project ${formData.projectId} stopped successfully!`);
-                                    fetchActiveProjects(); // Refresh active projects
-                                    fetchCompletedProjects(); // Refresh completed projects
-                                  } catch (err) {
-                                    setError(`Failed to stop project: ${err.message}`);
-                                    console.error('Stop error:', err.message);
-                                  } finally {
-                                    setLoading(false);
-                                  }
-                                }}
+                                disabled={loading || !formData.projectId}
+                                onClick={callBreak}
                               >
-                                Stop
+                                {loading ? 'Testing...' : 'Stop'}
                               </Button>
                               <Button
                                 variant="outlined"
